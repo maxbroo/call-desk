@@ -62,6 +62,16 @@ main{padding:14px 16px;max-width:1500px;margin:0 auto}
 .item.done .nm{color:var(--muted);font-weight:500}
 .item .rk{font-weight:700;color:var(--muted);text-align:right;font-size:13px}
 .item .nm{font-weight:600;overflow-wrap:anywhere}
+#indBody{margin-top:8px;border-top:1px solid var(--line)}
+#indBody details.ig>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 6px;font-weight:700;cursor:pointer;border-bottom:1px solid var(--line);list-style:none}
+#indBody details.is>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 6px 8px 22px;font-weight:600;cursor:pointer;border-bottom:1px solid var(--line);list-style:none;font-size:14px}
+#indBody summary::-webkit-details-marker{display:none}
+#indBody details>summary::before{content:"\25B8";color:var(--muted);margin-right:6px;display:inline-block;transition:transform .15s}
+#indBody details[open]>summary::before{transform:rotate(90deg)}
+#indBody summary>span:first-child{flex:1}
+#indBody .cnt{color:var(--muted);font-weight:600;font-size:12px;background:#f1f3f6;border-radius:10px;padding:1px 8px}
+#indBody details.ig[open]>summary{background:#f7f9fc}
+#indBody .ilist{padding-left:22px;max-height:60vh;overflow:auto}
 .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;background:var(--chip);margin:2px 3px 0 0;font-weight:600;color:#3b4654}
 .tag.cij{background:#dbe8f7;color:#1f4e8c}.tag.tto{background:#fde7d9;color:#9a4510}.tag.new{background:#fde2e2;color:#a12020}.tag.cust{background:#e3f3e8;color:#1e7b45}.tag.cb{background:#fff3d6;color:#8a5a00}
 .oc{font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap}
@@ -152,6 +162,7 @@ th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4p
   <nav>
     <button data-v="block" class="on">Call Block</button>
     <button data-v="find">Find</button>
+    <button data-v="ind">Industries</button>
     <button data-v="route">Route</button>
     <button data-v="mail">Emails</button>
     <button data-v="add">Add Companies<span class="n" id="addN" hidden></span></button>
@@ -209,6 +220,17 @@ th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4p
         <div class="list" id="findList"></div>
       </div>
       <div class="panel card" id="detail2"><div class="empty">Search, then pick a company.</div></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-ind">
+    <div class="grid">
+      <div class="panel left">
+        <h2>Every company by industry</h2>
+        <div class="note">Tap an industry, then a sub-industry. Companies are listed best rank first. Tap one to open its card.</div>
+        <div id="indBody"></div>
+      </div>
+      <div class="panel card" id="detail4"><div class="empty">Pick an industry, then a company.</div></div>
     </div>
   </section>
 
@@ -349,7 +371,7 @@ if (!LOG) {                                 // carry over outcomes saved by the 
   Object.entries(old).forEach(([co, a]) => DATA.filter(c => c.co === co).forEach(c => LOG[c.id] = a.slice()));
   LS.set('log2', LOG);
 }
-let BLOCK = [], SEL = { '#detail': null, '#detail2': null, '#detail3': null }, FOUND = [];
+let BLOCK = [], SEL = { '#detail': null, '#detail2': null, '#detail3': null, '#detail4': null }, FOUND = [];
 const OUT = [['na', 'No answer'], ['vm', 'Left voicemail'], ['ni', 'Not interested'], ['in', 'Interested – send info'],
              ['bk', 'Meeting booked'], ['sfa', 'In SFA – working it'], ['bad', 'Bad number'], ['cl', "Closed / doesn't exist"],
              ['em', 'Sent email'], ['tx', 'Sent text'], ['pi', 'Popped in (no call)']];
@@ -637,7 +659,7 @@ function select(c, target, quiet) {
   SEL[target] = c; renderDetail(c, target); refresh();
   if (!quiet && narrow()) $(target).scrollIntoView({ behavior: 'smooth' });
   else if (!narrow() && c && $(target).getBoundingClientRect().top < 0) window.scrollTo({ top: 0 });
-  const row = $((target === '#detail' ? '#blockList .item' : target === '#detail2' ? '#findList .item' : '#routeList .ritem') + '.sel'); if (row && !narrow()) row.scrollIntoView({ block: 'nearest' });
+  const row = $((target === '#detail' ? '#blockList .item' : target === '#detail2' ? '#findList .item' : target === '#detail4' ? '#indBody .item' : '#routeList .ritem') + '.sel'); if (row && !narrow()) row.scrollIntoView({ block: 'nearest' });
 }
 function step(d) { const i = BLOCK.indexOf(SEL['#detail']); const c = BLOCK[Math.max(0, Math.min(BLOCK.length - 1, i + d))]; if (c) select(c, '#detail', true) }
 
@@ -988,8 +1010,57 @@ function renderGen() {
   g('.g-open').onclick = () => { const to = q(g('.g-to').value.trim()), su = q(g('.g-subj').value), bo = q(g('.g-body').value);
     window.open(SET.mail === 'mailto' ? `mailto:${to}?subject=${su}&body=${bo}` : `https://outlook.office.com/mail/deeplink/compose?to=${to}&subject=${su}&body=${bo}`, '_blank') };
 }
+
+// ---------- industries page ----------
+const IND_MAP = { 'Food': 'Food & Feed', 'Agriculture & Feed': 'Food & Feed', 'Beverage, Water & Ice': 'Beverage, Breweries & Wineries', 'Tobacco & Vape': 'Tobacco & Vape',
+  'Pharma, Medical & Cosmetics': 'Pharma, Medical & Cosmetics', 'Chemicals': 'Chemicals, Coatings & Adhesives', 'Chemicals, Coatings & Adhesives': 'Chemicals, Coatings & Adhesives',
+  'Petroleum & coal products': 'Chemicals, Coatings & Adhesives', 'Plastics & Rubber': 'Plastics & Rubber', 'Rubber & plastic products': 'Plastics & Rubber',
+  'Paper, Packaging & Printing': 'Paper & Packaging', 'Paper products': 'Paper & Packaging', 'Printing & publishing': 'Printing, Labels & Signs',
+  'Textiles & Flooring': 'Textiles & Flooring', 'Textile mill products': 'Textiles & Flooring', 'Apparel & fabric products': 'Apparel, Sewn & Leather Goods', 'Leather products': 'Apparel, Sewn & Leather Goods',
+  'Metal & Steel': 'Metals & Mills', 'Primary metals': 'Metals & Mills', 'Fabricated metal products': 'Fabricated Metal Products',
+  'Industrial machinery & equipment': 'Machinery & Equipment', 'Machinery & OEMs': 'Machinery & Equipment',
+  'Electrical & Electronics': 'Electrical, Electronics & Instruments', 'Electrical & electronic equipment': 'Electrical, Electronics & Instruments', 'Instruments & medical devices': 'Electrical, Electronics & Instruments',
+  'Automotive, Aerospace & Transport': 'Automotive, Aerospace & Transport', 'Transportation equipment': 'Automotive, Aerospace & Transport',
+  'Wood, Lumber & Furniture': 'Wood & Lumber', 'Lumber & wood products': 'Wood & Lumber', 'Furniture & fixtures': 'Furniture & Cabinets',
+  'Concrete, Stone & Glass': 'Concrete, Stone & Glass', 'Stone, clay, glass & concrete': 'Concrete, Stone & Glass', 'Co-packers & Contract Services': 'Co-packers & Contract Services',
+  'Misc. manufacturing': 'Other Manufacturing', 'Other Manufacturing': 'Other Manufacturing', 'Other / Non-manufacturing': 'Other Manufacturing' };
+const SUB_ALIAS = { 'industrial machinery & equipment': 'Industrial machinery', 'plastics products': 'Plastic products' };
+function indGroup(c) {
+  const d = (c.sicd || '').toLowerCase(); let g = IND_MAP[c.cat] || 'Other Manufacturing';
+  if (/surgical|medical|dental|ophthalm|orthop|x-ray|electromedical|pharmaceutical|cosmetic|toilet prep/.test(d)) g = 'Pharma, Medical & Cosmetics';
+  else if (/furniture|cabinet|fixture|mattress|upholster/.test(d) && !/machinery/.test(d)) g = 'Furniture & Cabinets';
+  else if (/printing|newspaper|periodical|publish|gravure|lithograph|book/.test(d) && !/ink|machinery/.test(d)) g = 'Printing, Labels & Signs';
+  else if (g === 'Paper & Packaging' && /label|engrav/.test(d)) g = 'Printing, Labels & Signs';
+  else if (g === 'Metals & Mills' && /sheet metal|fabricated|structural metal|stamping|coating, engraving|plating|ornamental|metal doors|screw machine|bolts|valves|hardware|wire products|cutlery|hand tools|machine shop/.test(d)) g = 'Fabricated Metal Products';
+  else if (g === 'Printing, Labels & Signs' && /box|carton|bag|paperboard|container|packag/.test(d)) g = 'Paper & Packaging';
+  return g;
+}
+function indSub(c) {
+  let s = (c.sicd || 'Other').replace(/,?\s*NEC$/i, '').trim(); const k = s.toLowerCase();
+  if (SUB_ALIAS[k]) s = SUB_ALIAS[k];
+  return s ? s[0].toUpperCase() + s.slice(1) : 'Other';
+}
+let IND = null;
+function renderInd() {
+  IND = {};
+  DATA.forEach(c => { const g = indGroup(c), s = indSub(c); IND[g] = IND[g] || {}; (IND[g][s] = IND[g][s] || []).push(c) });
+  const el = $('#indBody');
+  el.innerHTML = Object.keys(IND).sort().map(g => {
+    const subs = Object.entries(IND[g]).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+    const n = subs.reduce((t, [, v]) => t + v.length, 0);
+    return `<details class="ig"><summary><span>${esc(g)}</span><span class="cnt">${n}</span></summary>` +
+      subs.map(([s, v]) => `<details class="is" data-g="${esc(g)}" data-s="${esc(s)}"><summary><span>${esc(s)}</span><span class="cnt">${v.length}</span></summary><div class="ilist"></div></details>`).join('') + `</details>`;
+  }).join('');
+  el.querySelectorAll('details.is').forEach(d => d.addEventListener('toggle', () => {
+    if (!d.open) return;
+    const L = IND[d.dataset.g][d.dataset.s].slice().sort(byRank), box = d.querySelector('.ilist');
+    box.innerHTML = L.map((c, i) => itemHtml(c, i, SEL['#detail4'], true)).join('');
+    box.querySelectorAll('.item').forEach(e => e.onclick = () => { $$('#indBody .item.sel').forEach(x => x.classList.remove('sel')); e.classList.add('sel'); select(L[+e.dataset.i], '#detail4') });
+  }));
+}
 // ---------- init ----------
 $$('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+try { renderInd() } catch (e) { console.error('industries', e) }
 $('#f-area').innerHTML = '<option value="">Whole territory</option>' + Object.entries(CODES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
 $('#f-area').onchange = () => { fillTown(); fillNear() };
 $('#f-town').onchange = fillNear; $('#f-near').onchange = syncNear;
